@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import pandas as pd
 
@@ -95,6 +96,15 @@ def initialize_database(path: str | Path = DEFAULT_DB_PATH) -> None:
             tools_used TEXT NOT NULL DEFAULT '[]',
             FOREIGN KEY(report_id) REFERENCES reports(id) ON DELETE SET NULL
         )""")
+        connection.execute("""CREATE TABLE IF NOT EXISTS alerts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            report_id INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            ticker TEXT NOT NULL,
+            alert_type TEXT NOT NULL,
+            message TEXT NOT NULL,
+            FOREIGN KEY(report_id) REFERENCES reports(id) ON DELETE CASCADE
+        )""")
         query_columns = {row[1] for row in connection.execute("PRAGMA table_info(queries)")}
         if "tools_used" not in query_columns:
             connection.execute("ALTER TABLE queries ADD COLUMN tools_used TEXT NOT NULL DEFAULT '[]'")
@@ -158,5 +168,77 @@ def recent_queries(limit: int = 20, path: str | Path = DEFAULT_DB_PATH) -> list[
             "id": row[0], "report_id": row[1], "created_at": row[2], "question": row[3],
             "answer": row[4], "tools_used": json.loads(row[5] or "[]"),
         }
+        for row in rows
+    ]
+
+
+def recent_queries_for_report(
+    report_id: int | None, limit: int = 20, path: str | Path = DEFAULT_DB_PATH
+) -> list[dict[str, Any]]:
+    """Return memory belonging to the active report, newest first."""
+    if report_id is None:
+        return []
+    return [item for item in recent_queries(limit=limit, path=path) if item.get("report_id") == report_id]
+
+
+def build_autonomous_alerts(report: dict[str, Any]) -> list[dict[str, str]]:
+    """Generate monitoring actions automatically from each completed report."""
+    alerts: list[dict[str, str]] = []
+    as_of = report.get("as_of") or "the latest available date"
+    for item in report.get("results", []):
+        if item.get("date") != report.get("as_of"):
+            continue
+        ticker = str(item.get("ticker", ""))
+        if item.get("risk") == "High":
+            alerts.append({
+                "ticker": ticker,
+                "alert_type": "high_risk",
+                "message": f"{ticker} is classified as High risk as of {as_of}.",
+            })
+        if item.get("unusual"):
+            reasons = "; ".join(item.get("unusual_reasons", [])) or "statistical outlier"
+            alerts.append({
+                "ticker": ticker,
+                "alert_type": "unusual_movement",
+                "message": f"{ticker} triggered an unusual-movement alert: {reasons}.",
+            })
+    return alerts
+
+
+def save_autonomous_alerts(
+    report_id: int, report: dict[str, Any], path: str | Path = DEFAULT_DB_PATH
+) -> list[dict[str, str]]:
+    """Persist alerts produced automatically when a report is analyzed."""
+    initialize_database(path)
+    alerts = build_autonomous_alerts(report)
+    created_at = datetime.now(UTC).isoformat(timespec="seconds")
+    with _database(path) as connection:
+        connection.executemany(
+            "INSERT INTO alerts (report_id, created_at, ticker, alert_type, message) VALUES (?, ?, ?, ?, ?)",
+            [(report_id, created_at, item["ticker"], item["alert_type"], item["message"]) for item in alerts],
+        )
+        connection.commit()
+    return alerts
+
+
+def recent_alerts(
+    report_id: int | None = None, limit: int = 20, path: str | Path = DEFAULT_DB_PATH
+) -> list[dict[str, Any]]:
+    """Read autonomous alert history for the selected report or across reports."""
+    initialize_database(path)
+    with _database(path) as connection:
+        if report_id is None:
+            rows = connection.execute(
+                "SELECT id, report_id, created_at, ticker, alert_type, message "
+                "FROM alerts ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                "SELECT id, report_id, created_at, ticker, alert_type, message "
+                "FROM alerts WHERE report_id = ? ORDER BY id DESC LIMIT ?", (report_id, limit)
+            ).fetchall()
+    return [
+        {"id": row[0], "report_id": row[1], "created_at": row[2], "ticker": row[3],
+         "alert_type": row[4], "message": row[5]}
         for row in rows
     ]

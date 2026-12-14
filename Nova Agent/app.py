@@ -76,6 +76,7 @@ with st.sidebar:
                     selected_source = f"Yahoo Finance ({period})"
                 report = stock_analysis.analyze_market(prices)
                 report_id = dashboard.save_report(report, selected_source)
+                dashboard.save_autonomous_alerts(report_id, report)
                 st.session_state.report = report
                 st.session_state.last_answer = None
                 st.session_state.report_id = report_id
@@ -170,6 +171,15 @@ else:
             else:
                 st.write("**Unusual moves:** None flagged")
 
+        st.subheader("Autonomous monitoring alerts")
+        alerts = dashboard.recent_alerts(report_id=st.session_state.report_id, limit=20)
+        if alerts:
+            st.success(f"Nova automatically generated {len(alerts)} alert(s) from this report.")
+            for alert in alerts:
+                st.warning(alert["message"])
+        else:
+            st.info("Nova monitored the report automatically and found no alert conditions.")
+
         prices = st.session_state.prices
         if prices is not None and not prices.empty:
             st.subheader("Adjusted closing prices")
@@ -226,7 +236,8 @@ else:
             )
             submitted = st.form_submit_button("Ask", type="primary")
         if submitted:
-            response = agent.answer(question, report)
+            memory = dashboard.recent_queries_for_report(st.session_state.report_id, limit=8)
+            response = agent.answer(question, report, conversation_history=memory)
             answer = response.answer
             dashboard.save_query(
                 question, answer, st.session_state.report_id, tools_used=response.tools_used
@@ -240,7 +251,7 @@ else:
             if len(last_answer) >= 4:
                 st.caption(f"Tools: {', '.join(last_answer[2]) or 'none'} · Response mode: {last_answer[3]}")
 
-        history = dashboard.recent_queries(limit=8)
+        history = dashboard.recent_queries_for_report(st.session_state.report_id, limit=8)
         if history:
             with st.expander("Recent questions and answers"):
                 for item in history:

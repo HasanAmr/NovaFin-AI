@@ -53,10 +53,19 @@ class DashboardIntegrationTests(unittest.TestCase):
             dashboard.save_query("What happened to BBB?", "Observed decline", report_id, path, ["get_stock_analysis"])
             self.assertEqual(dashboard.load_report(report_id, path), self.report)
             self.assertEqual(dashboard.recent_reports(path=path)[0]["source"], "uploaded CSV")
-            query = dashboard.recent_queries(path=path)[0]
+            query = dashboard.recent_queries_for_report(report_id, path=path)[0]
             self.assertEqual(query["question"], "What happened to BBB?")
             self.assertEqual(query["report_id"], report_id)
             self.assertEqual(query["tools_used"], ["get_stock_analysis"])
+
+    def test_autonomous_alerts_are_generated_and_persisted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "test.sqlite3"
+            report_id = dashboard.save_report(self.report, "uploaded CSV", path)
+            alerts = dashboard.save_autonomous_alerts(report_id, self.report, path)
+            self.assertEqual(len(alerts), 2)
+            saved = dashboard.recent_alerts(report_id, path=path)
+            self.assertEqual({item["alert_type"] for item in saved}, {"high_risk", "unusual_movement"})
 
 
 if __name__ == "__main__":

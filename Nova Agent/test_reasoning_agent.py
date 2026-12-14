@@ -80,6 +80,18 @@ class ReasoningAgentTests(unittest.TestCase):
         self.assertEqual(agent.provider, "openai")
         self.assertEqual(agent.model, "gpt-4o-mini")
 
+    def test_investment_advice_is_blocked_in_local_mode(self):
+        response = self.agent.answer("Should I buy AAA?", self.report)
+        self.assertEqual(response.tools_used, ["investment_safety_guard"])
+        self.assertIn("cannot recommend buying", response.answer)
+
+    def test_memory_resolves_follow_up_ticker(self):
+        history = [{"question": "Tell me about BBB risk", "answer": "BBB is high risk."}]
+        response = self.agent.answer("What about it?", self.report, conversation_history=history)
+        self.assertEqual(response.tools_used, ["get_stock_analysis"])
+        self.assertIn("BBB", response.answer)
+        self.assertTrue(response.evidence["memory"]["used"])
+
     def test_empty_and_missing_report_responses(self):
         self.assertIn("Enter a question", self.agent.answer(" ", self.report).answer)
         empty = self.agent.answer("Summarize", {"as_of": None, "results": []})

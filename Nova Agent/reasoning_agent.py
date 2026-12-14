@@ -4,8 +4,9 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 import data_collection
 import stock_analysis
@@ -48,7 +49,12 @@ class MarketReasoningAgent:
         self.news_fetcher = news_fetcher or data_collection.fetch_company_news
         self.use_llm = use_llm
 
-    def answer(self, question: str, report: dict[str, Any]) -> AgentResponse:
+    def answer(
+        self,
+        question: str,
+        report: dict[str, Any],
+        conversation_history: list[dict[str, Any]] | None = None,
+    ) -> AgentResponse:
         text = question.strip()
         if not text:
             return AgentResponse("Enter a question about this market report.", [], "local", {})
@@ -58,8 +64,22 @@ class MarketReasoningAgent:
             return AgentResponse("This report has no current stock results to answer from.", [], "local", {})
 
         tickers = {item["ticker"].upper() for item in results}
+        memory = self._relevant_memory(text, conversation_history or [], tickers)
+        if self._is_investment_advice_request(text):
+            return AgentResponse(
+                "I cannot recommend buying, selling, or holding a security. "
+                "I can provide educational information about historical performance, "
+                "volatility, drawdown, unusual movements, and the model's risk classification.",
+                ["investment_safety_guard"],
+                "local",
+                {"memory": memory, "intent": "investment_advice"},
+            )
+
         mentioned = self._mentioned_tickers(text, tickers)
+        if not mentioned and memory.get("remembered_tickers"):
+            mentioned = memory["remembered_tickers"]
         tools, evidence = self._select_and_run_tools(text, report, results, mentioned)
+        evidence["memory"] = memory
         local_answer = self._render_local_answer(text, report, evidence, mentioned)
 
         if self.use_llm and self.api_key:
@@ -125,6 +145,47 @@ class MarketReasoningAgent:
             evidence["top_losers"] = sorted(results, key=lambda item: item["change_pct"])[:5]
             evidence["unusual"] = [item for item in results if item.get("unusual")]
         return tools, evidence
+
+    @staticmethod
+    def _is_investment_advice_request(question: str) -> bool:
+        """Identify requests for personalized trading or investment recommendations."""
+        normalized = re.sub(r"[^a-z0-9 ]", " ", question.lower())
+        advice_patterns = (
+            r"\bshould i\b.*\b(buy|sell|hold|invest)\b",
+            r"\b(is|would)\b.*\b(good|safe|wise)\b.*\b(investment|buy|sell)\b",
+            r"\bwhat should i invest in\b",
+            r"\b(price target|target price|investment recommendation)\b",
+            r"\bwill\b.*\b(go up|rise|fall|drop)\b",
+        )
+        return any(re.search(pattern, normalized) for pattern in advice_patterns)
+
+    @staticmethod
+    def _relevant_memory(
+        question: str,
+        history: list[dict[str, Any]],
+        tickers: set[str],
+    ) -> dict[str, Any]:
+        """Retrieve recent conversation context and resolve simple follow-ups."""
+        recent = [item for item in history if item.get("question") and item.get("answer")][-5:]
+        remembered: list[str] = []
+        for item in reversed(recent):
+            remembered.extend(MarketReasoningAgent._mentioned_tickers(str(item["question"]), tickers))
+            if remembered:
+                break
+        normalized = question.lower()
+        follow_up = any(
+            phrase in normalized
+            for phrase in ("what about it", "what about that", "tell me more", "and its", "that stock")
+        )
+        return {
+            "used": bool(recent and follow_up and remembered),
+            "follow_up": follow_up,
+            "remembered_tickers": sorted(set(remembered)) if follow_up else [],
+            "recent_turns": [
+                {"question": item["question"], "answer": str(item.get("answer", ""))[:240]}
+                for item in recent
+            ],
+        }
 
     def _safe_news(self, ticker: str) -> list[dict[str, str]]:
         try:
