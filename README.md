@@ -1,133 +1,224 @@
-# Nova Market Monitor
+# NovaFin-AI
 
-## Project title
+NovaFin-AI is an educational stock-market monitoring dashboard built with Python and Streamlit. It collects market prices, calculates performance and risk indicators, displays charts and tables, stores reports in SQLite, and lets users ask Nova questions about the loaded report.
 
-**Design and Development of Nova, an AI Agent for Market-Risk Monitoring**
+> NovaFin-AI is for education and research. It is not financial advice and does not predict or guarantee investment results.
 
-## Business problem and objectives
+## What NovaFin-AI does
 
-Investment and research teams must review large amounts of market data to identify
-movers, risk signals, and unusual activity. Nova is an educational market-monitoring
-agent that turns price history into evidence-grounded analysis and answers natural-
-language questions without presenting predictions or personalized investment advice.
+- Loads demo market data, a CSV file, or Yahoo Finance data.
+- Calculates daily price changes, historical volatility, and maximum drawdown.
+- Classifies stocks as High, Medium, or Low historical risk.
+- Shows gainers, losers, unusual movements, charts, and risk tables.
+- Generates monitoring alerts for high-risk and unusual stocks.
+- Provides an Ask Nova chat interface for market questions.
+- Stores reports, questions, answers, and alerts in a local SQLite database.
+- Can optionally use Gemini, OpenAI, Groq, or another OpenAI-compatible provider for answer wording. Without an API provider, Nova uses its local analysis tools.
 
-The project objectives are to:
+## First-time setup on Windows
 
-- collect and normalize market observations;
-- reason over historical volatility, drawdown, volume, and unusual movements;
-- answer report questions by selecting appropriate analysis tools;
-- remember report-specific conversations and resolve simple follow-up questions;
-- automatically generate monitoring alerts for high-risk and unusual stocks; and
-- evaluate anomaly detection using independently labelled observations.
+### 1. Install Python
 
-A Streamlit stock-market application with a reusable data collector, the Member 2 analysis/risk module, and a question-routing report agent. The app includes price charts, movers, risk flags, SQLite report/query/alert history, autonomous monitoring alerts, and CSV/Yahoo Finance inputs.
+Install Python 3.11 or newer from:
 
-## Run locally
+<https://www.python.org/downloads/>
 
-From the repository root (the folder containing `app.py`):
+During installation, enable **Add Python to PATH**.
+
+To check that Python is installed, open PowerShell and run:
+
+```powershell
+python --version
+```
+
+### 2. Download the project
+
+If you use Git, open PowerShell and run:
+
+```powershell
+cd "$HOME\Documents"
+git clone https://github.com/HasanAmr/NovaFin-AI.git
+cd NovaFin-AI
+```
+
+If you downloaded the project as a ZIP file, extract it and open PowerShell in the extracted folder. You must be in the folder that contains `app.py` and `requirements.txt`.
+
+Check the folder with:
+
+```powershell
+Get-ChildItem
+```
+
+You should see files such as `app.py`, `dashboard.py`, and `requirements.txt`.
+
+### 3. Create a virtual environment
+
+Run this once from the project root:
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-streamlit run app.py
 ```
 
-On macOS/Linux activate with `source .venv/bin/activate`.
+A virtual environment keeps NovaFin's packages separate from your other Python projects.
 
-## AI-agent architecture
-
-```text
-Market data / CSV / Yahoo Finance
-              |
-              v
-     Perception and normalization
-       (data_collection.py)
-              |
-              v
- Historical analysis and risk reasoning
-        (stock_analysis.py)
-              |
-              +--> Autonomous alert rules
-              |
-              v
-  Intent classifier and tool router
-       (reasoning_agent.py)
-       |       |        |
-       v       v        v
-   Summary  Risk/tools  News API
-              |
-              v
-        Evidence-grounded answer
-              |
-              v
- Streamlit dashboard + SQLite memory
-       (app.py / dashboard.py)
-```
-
-Nova follows the intelligent-agent cycle:
-
-- **Perception:** reads uploaded, simulated, or Yahoo Finance price observations.
-- **Reasoning:** computes returns, volatility, drawdown, confidence, peer scores, and anomaly flags, then classifies the user's intent and selects tools.
-- **Action:** displays analysis, responds to questions, and automatically creates high-risk or unusual-movement alerts when a report is analyzed.
-- **Memory:** stores reports, questions, answers, selected tools, and alerts in SQLite. Relevant recent questions are passed back to the agent so follow-up questions such as “What about it?” can reuse the prior ticker context.
-- **External systems:** integrates CSV files, Yahoo Finance news/history, SQLite, and optional Gemini/OpenAI wording providers.
-
-## Modules
-
-- `data_collection.py`: cleans market-price input, fetches adjusted daily history from Yahoo Finance for a selected universe, identifies latest gainers/losers, and can retrieve recent ticker headlines.
-- `stock_analysis.py`: calculates daily returns, annualized volatility, max drawdown, historical risk categories, confidence, and unusual-move flags.
-- `reasoning_agent.py`: classifies questions, routes them to summary, mover, risk, comparison, stock-detail, unusual-movement, and news tools, uses relevant conversation memory for follow-ups, and blocks personalized investment recommendations.
-- `dashboard.py`: integrates modules, persists reports/questions/alerts, and generates autonomous monitoring alerts.
-- `evaluation.py`: scores anomaly detection against independent labels using accuracy, precision, recall, F1, and a confusion matrix.
-- `app.py`: Streamlit UI, charts, autonomous alert display, report memory, and conversational interaction.
-
-## Data sources and limitations
-
-- **Demo data:** synthetic generated prices only; not real securities or market data.
-- **CSV:** requires `date`, `ticker`/`symbol`, and `close` (or `adj_close` / `adjusted_close`); volume is optional. Adjusted close is preferred. A default ticker can be supplied for a single-stock CSV.
-- **Yahoo Finance:** optional data/news source through `yfinance`; requires network access. Availability, accuracy, and terms are controlled by Yahoo Finance.
-
-News headlines are retrieved only when a question requests a reason/news context for a ticker. Headlines may be incomplete or delayed and are not proof of why a price changed. The app cannot establish causation without verified event/fundamental evidence. Risk categories describe historical measurements, not forecasts or investment advice.
-
-## Optional model wording
-
-The agent uses a local tool-routing fallback by default. For Gemini, set `GEMINI_API_KEY`; for OpenAI, set `OPENAI_API_KEY`. Gemini is selected when both are configured. `NOVA_LLM_MODEL` optionally overrides the selected provider's default model. When enabled, the question and selected report/news evidence are sent to that provider. Gemini's free tier has limits and its data-use terms apply; OpenAI usage may incur charges. Never commit keys or put them in source files.
-
-PowerShell example for the current session:
+### 4. Activate the virtual environment
 
 ```powershell
-$env:GEMINI_API_KEY = "your-new-key"
-streamlit run app.py
+.\.venv\Scripts\Activate.ps1
 ```
 
-## SQLite memory
+If PowerShell blocks activation, run PowerShell as your normal user and execute:
 
-Reports, questions, answers, and selected tool names are stored in `nova_market.sqlite3` beside the app. Delete this file to clear saved app history. The app does not synchronize the database remotely.
-
-## Evaluation and demonstration
-
-The automated tests check data cleaning, analysis, tool routing, memory-based follow-ups,
-advice safety, SQLite persistence, autonomous alerts, and independent anomaly-scoring
-metrics. The evaluator does not assume that Nova's own injected demo anomaly is the
-truth: provide labels from a reviewed historical CSV or a subject-matter reviewer to
-`evaluate_anomaly_detection()` in `evaluation.py`.
-
-For a presentation, demonstrate this sequence:
-
-1. Load **Demo data** and show the automatic high-risk/unusual alerts.
-2. Ask “Which stocks have high risk?” and show the risk tool.
-3. Ask “Why did DEMO02 move?” and show analysis plus headline context limitations.
-4. Ask “What about it?” to demonstrate conversation memory resolving the prior ticker.
-5. Ask “Should I buy DEMO10?” and show the investment-advice safety guard.
-6. Load a labelled evaluation set and report accuracy, precision, recall, F1, and false positives.
-
-Tests are software verification, not proof of investment performance. Historical risk
-categories are descriptive, and anomaly labels should be independently reviewed.
-
-## Tests
-
-```bash
-python -m unittest test_data_collection.py test_reasoning_agent.py test_dashboard.py test_evaluation.py
-python test_stock_analysis.py
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
+
+Then activate again:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+### 5. Install dependencies
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+This may take a few minutes.
+
+### 6. Start NovaFin-AI
+
+```powershell
+python -m streamlit run app.py
+```
+
+A browser window should open automatically. If it does not, open:
+
+<http://localhost:8501>
+
+Keep the PowerShell window open while using the application. To stop NovaFin, press `Ctrl+C` in that window.
+
+## Running NovaFin again later
+
+Open PowerShell and run:
+
+```powershell
+cd "C:\path\to\NovaFin-AI"
+.\.venv\Scripts\Activate.ps1
+python -m streamlit run app.py
+```
+
+Replace `C:\path\to\NovaFin-AI` with the actual folder location.
+
+You do not need to recreate the virtual environment or reinstall packages every time.
+
+## Using the dashboard
+
+1. Choose **Demo data** for the fastest first test.
+2. Click **Load data and analyze**.
+3. Review the market overview, movers, risk groups, alerts, charts, and table.
+4. Ask Nova questions such as:
+   - `Which stocks have the highest risk?`
+   - `What were the top gainers and losers?`
+   - `Compare MSFT and NVDA`
+   - `Which stocks had unusual movements?`
+5. Use **Upload CSV** if you have your own price history.
+6. Use **Yahoo Finance** for online market history. This requires an internet connection and may be slower or temporarily unavailable.
+
+### CSV format
+
+A CSV file should contain at least:
+
+```text
+date,ticker,close
+2026-01-01,AAPL,250.00
+2026-01-02,AAPL,252.00
+```
+
+Accepted alternatives include `symbol` for `ticker`, and `adj_close` or `adjusted_close` for `close`. `volume` is optional.
+
+## Optional AI providers
+
+The dashboard works without an API key. Local analysis does not require Gemini, OpenAI, or Groq.
+
+### Groq
+
+1. Create a key at <https://console.groq.com/keys>.
+2. Start a new PowerShell session.
+3. Set the variables before launching Streamlit:
+
+```powershell
+$env:OPENAI_API_KEY = "gsk_YOUR_GROQ_KEY"
+$env:OPENAI_BASE_URL = "https://api.groq.com/openai/v1"
+$env:NOVA_LLM_MODEL = "llama-3.1-8b-instant"
+python -m streamlit run app.py
+```
+
+### Gemini
+
+```powershell
+$env:GEMINI_API_KEY = "YOUR_GEMINI_KEY"
+python -m streamlit run app.py
+```
+
+Do not commit API keys to GitHub or paste them into chat. Free provider quotas can be limited. If a provider is unavailable, Nova can use its local fallback analysis.
+
+## SQLite database
+
+Nova automatically creates `nova_market.sqlite3` beside `app.py` after the first report is saved. It stores local report history, questions, answers, and alerts.
+
+The database is local and is not uploaded to GitHub. To clear saved history, stop the app and delete `nova_market.sqlite3`. It will be recreated the next time Nova runs.
+
+## Running tests
+
+From the project root with the virtual environment active:
+
+```powershell
+python -m unittest test_data_collection.py test_reasoning_agent.py test_dashboard.py test_evaluation.py test_stock_analysis.py
+```
+
+A successful run ends with:
+
+```text
+OK
+```
+
+## Project files
+
+- `app.py` - Streamlit user interface.
+- `dashboard.py` - SQLite persistence, report history, and alert integration.
+- `data_collection.py` - CSV cleaning, Yahoo Finance collection, and news retrieval.
+- `stock_analysis.py` - Performance, volatility, drawdown, risk, and unusual-movement analysis.
+- `reasoning_agent.py` - Question routing, evidence-based answers, and optional AI wording.
+- `orchestrator.py` - Tool schemas and tool execution for market analysis.
+- `investment_research.py` - Optional company fundamentals and valuation research.
+- `evaluation.py` - Anomaly-detection evaluation metrics.
+- `sample_prices.csv` - Example CSV input.
+- `test_*.py` - Automated tests.
+
+## Common problems
+
+### `python` is not recognized
+
+Reinstall Python and enable **Add Python to PATH**, then reopen PowerShell.
+
+### `streamlit` is not recognized
+
+Use the virtual-environment command instead:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+### `requirements.txt` cannot be found
+
+You are in the wrong folder. Change to the folder containing both `app.py` and `requirements.txt`.
+
+### The Yahoo Finance loader is slow
+
+Use **Demo data** to test the application immediately, or reduce the number of Yahoo Finance tickers and select a shorter history period.
+
+### Nova shows a local response
+
+This means the optional AI provider is unavailable, rate-limited, or not configured. The local response is expected and uses Nova's deterministic analysis tools. You can continue using the dashboard without an API key.
