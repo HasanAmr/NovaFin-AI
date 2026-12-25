@@ -87,6 +87,13 @@ class MarketReasoningAgent:
                 model_answer = self._ask_model(text, evidence)
                 return AgentResponse(model_answer, tools, self.provider or "local", evidence)
             except Exception as exc:
+                if os.getenv("NOVA_DISABLE_LOCAL_FALLBACK", "0").lower() in {"1", "true", "yes"}:
+                    return AgentResponse(
+                        "The configured AI service is unavailable. Check the API key, model, endpoint, or quota.",
+                        tools,
+                        "provider-error",
+                        evidence,
+                    )
                 return AgentResponse(
                     local_answer,
                     tools,
