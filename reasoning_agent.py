@@ -354,7 +354,12 @@ class MarketReasoningAgent:
                 from openai import OpenAI
             except ImportError as exc:
                 raise RuntimeError("OpenAI support needs openai; install requirements.txt.") from exc
-            client = OpenAI(api_key=self.api_key, timeout=25.0, max_retries=1)
+            client = OpenAI(
+                api_key=self.api_key,
+                base_url=os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1"),
+                timeout=25.0,
+                max_retries=1,
+            )
             response = client.chat.completions.create(
                 model=self.model,
                 temperature=0.2,
