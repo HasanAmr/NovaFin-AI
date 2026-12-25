@@ -88,7 +88,7 @@ class MarketReasoningAgent:
                 return AgentResponse(model_answer, tools, self.provider or "local", evidence)
             except Exception as exc:
                 return AgentResponse(
-                    f"{local_answer}\n\n(Using local answer because the optional AI service was unavailable: {exc})",
+                    local_answer,
                     tools,
                     "local-fallback",
                     evidence,
