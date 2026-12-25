@@ -1,0 +1,25 @@
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "dark"
+primaryColor = "#79BDE8"
+backgroundColor = "#10171E"
+secondaryBackgroundColor = "#18222B"
+textColor = "#EDF3F7"
+borderColor = "#2B3843"
+dataframeBorderColor = "#222E38"
+dataframeHeaderBackgroundColor = "#141D25"
+dataframeHeaderTextColor = "#A3B2BE"
+linkColor = "#79BDE8"
+redColor = "#F0787C"
+greenColor = "#55C79A"
+yellowColor = "#E2B45B"
+blueColor = "#79BDE8"
+font = "Instrument Sans:https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+headingFont = "Instrument Sans:https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+baseFontSize = 14
+baseRadius = "8px"
+buttonRadius = "8px"
+showWidgetBorder = true
+chartCategoricalColors = ["#79BDE8", "#7C8FB8", "#6FA3A0", "#9AA7C7", "#5C8DAE", "#8A9BAA", "#B4BED6", "#86B2CC", "#8EC0BD", "#A9B6D6", "#C9D4DC", "#5E7F99"]
