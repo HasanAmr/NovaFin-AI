@@ -24,10 +24,9 @@ A Streamlit stock-market application with a reusable data collector, the Member 
 
 ## Run locally
 
-From the parent directory:
+From the repository root (the folder containing `app.py`):
 
 ```powershell
-cd "Nova Agent"
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
