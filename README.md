@@ -196,6 +196,7 @@ OK
 - `evaluation.py` - Anomaly-detection evaluation metrics.
 - `sample_prices.csv` - Example CSV input.
 - `test_*.py` - Automated tests.
+- `docs/WallStreet_AI_Prototype.ipynb` - Earlier exploratory notebook kept for project demonstration; it is not required to run NovaFin.
 
 ## Common problems
 
